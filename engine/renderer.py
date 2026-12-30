@@ -1,4 +1,6 @@
 """The rendering pipeline shared by every episode."""
+import os
+
 import moderngl
 import numpy as np
 
@@ -119,9 +121,28 @@ void main() {
 """
 
 
+def _create_gl_context():
+    """Create a headless OpenGL 4.1 context (uses EGL when no X display exists)."""
+    headless = (
+        not os.environ.get("DISPLAY")
+        or os.environ.get("EGL_PLATFORM") == "surfaceless"
+        or os.environ.get("LIBGL_ALWAYS_SOFTWARE") == "1"
+    )
+    attempts = ({"backend": "egl"},) if headless else ({}, {"backend": "egl"})
+    errors = []
+    for kwargs in attempts:
+        try:
+            return moderngl.create_standalone_context(require=410, **kwargs)
+        except Exception as exc:
+            backend = kwargs.get("backend", "default")
+            errors.append(f"{backend}: {exc}")
+    details = "; ".join(errors)
+    raise RuntimeError(f"Could not create an OpenGL 4.1 context ({details})")
+
+
 class Studio:
     def __init__(self, episode, fps=30, oversample=2):
-        self.ctx = moderngl.create_standalone_context(require=410)
+        self.ctx = _create_gl_context()
         self.episode, self.ss = episode, oversample
         self.timeline = Timeline(episode.cues(), episode.duration, fps)
         self.quotes = Quotes(self.timeline, HEIGHT + 40)

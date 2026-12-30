@@ -112,6 +112,17 @@ uv run uvicorn web.server:app --reload
 
 Then open `http://127.0.0.1:8000` in your browser.
 
+### Docker
+
+Build and run the headless EGL renderer with:
+
+```bash
+docker build -t form-flux .
+docker run --rm -p 8001:8001 -e PORT=8001 form-flux
+```
+
+This maps the app to `http://127.0.0.1:8001`, avoiding a conflict when port 8000 is already in use. The container uses Mesa EGL for headless OpenGL and does not need an X display.
+
 - **Choose any sculpture:** Switch between all 6 built-in episodes plus **Custom Image**.
 - **Customize live:** Pick a color theme, ASCII character ramp (preset or custom), animation speed, and glyph density.
 - **Share with loved ones:** Add an optional dedication message and sender name to generate a `/share/<id>` link that opens directly in clean **Gift View** mode.

@@ -9,7 +9,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 # System libraries for headless OpenGL 4.1 software rendering (Mesa/EGL)
 # and Pillow/FFmpeg runtime support on Render (no GPU / no X display).
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN apt-get -o Acquire::Retries=5 update \
+    && apt-get -o Acquire::Retries=5 install -y --no-install-recommends \
     libegl1 \
     libgl1 \
     libgl1-mesa-dri \
