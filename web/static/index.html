@@ -3,17 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FORM//FLUX — Interactive ASCII Sculpture Studio</title>
+  <title>FORM//FLUX — Live OpenGL ASCII Sculpture Studio</title>
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
       <span class="brand-mark">FORM<span class="accent">//</span>FLUX</span>
-      <span class="brand-sub">ASCII 3D STUDIO</span>
+      <span class="brand-sub">LIVE OPENGL STUDIO</span>
     </div>
     <div class="topbar-actions">
-      <span id="engine-pill" class="pill pill-muted" title="Checking OpenGL backend status...">Checking engine…</span>
+      <span id="engine-pill" class="pill pill-muted">Connecting to OpenGL…</span>
       <button id="btn-gift-view" class="btn btn-ghost" type="button" title="Preview how your loved one sees the shared link">
         Gift View
       </button>
@@ -24,7 +24,7 @@
   </header>
 
   <main class="workspace">
-    <!-- Left / Center Stage -->
+    <!-- Left / Center Real-Time OpenGL Stage -->
     <section class="stage-column">
       <div class="stage-frame" id="stage-frame">
         <div class="stage-hud-top">
@@ -32,16 +32,17 @@
           <span id="hud-mode" class="hud-tag">Self-typing</span>
         </div>
 
-        <canvas id="ascii-canvas" width="540" height="960" aria-label="Interactive ASCII 3D sculpture preview"></canvas>
+        <img id="live-stream" class="live-stream" alt="Live OpenGL FORM//FLUX sculpture stream" draggable="false" />
         <video id="mp4-player" class="mp4-player hidden" controls playsinline loop></video>
+
+        <div id="stream-loading" class="stream-loading">
+          <span class="spinner"></span>
+          <span id="stream-loading-text">Starting real-time OpenGL renderer…</span>
+        </div>
 
         <div id="dedication-overlay" class="dedication-overlay hidden">
           <p id="dedication-text" class="dedication-text"></p>
           <span id="dedication-from" class="dedication-from"></span>
-        </div>
-
-        <div id="rec-badge" class="rec-badge hidden">
-          <span class="rec-dot"></span> REC
         </div>
 
         <div class="stage-hud-bottom">
@@ -51,13 +52,31 @@
           <div class="playback-bar">
             <button id="btn-play" class="icon-btn" type="button" title="Play / Pause">Pause</button>
             <button id="btn-restart" class="icon-btn" type="button" title="Restart animation">Restart</button>
-            <button id="btn-toggle-source" class="icon-btn hidden" type="button">Live Preview</button>
+            <button id="btn-toggle-source" class="icon-btn hidden" type="button">Live OpenGL</button>
             <span id="time-readout" class="time-readout">00.0s / 15.0s</span>
           </div>
         </div>
       </div>
 
-      <p class="stage-hint">Drag across the canvas to tilt the sculpture in 3D · Press Space to play/pause</p>
+      <!-- Full 3D Camera Controls (Orbit / Pan / Zoom in all directions) -->
+      <div class="camera-pad">
+        <div class="cam-mode-group">
+          <button id="cam-mode-orbit" class="cam-chip active" type="button">Orbit</button>
+          <button id="cam-mode-pan" class="cam-chip" type="button">Pan</button>
+        </div>
+        <div class="dpad">
+          <button id="cam-left" class="icon-btn" type="button" title="Move left (A / ←)">←</button>
+          <button id="cam-up" class="icon-btn" type="button" title="Move up (W / ↑)">↑</button>
+          <button id="cam-down" class="icon-btn" type="button" title="Move down (S / ↓)">↓</button>
+          <button id="cam-right" class="icon-btn" type="button" title="Move right (D / →)">→</button>
+        </div>
+        <div class="cam-zoom-group">
+          <button id="cam-zoom-in" class="icon-btn" type="button" title="Zoom in (E)">+</button>
+          <button id="cam-zoom-out" class="icon-btn" type="button" title="Zoom out (Q)">−</button>
+          <button id="cam-reset" class="icon-btn" type="button" title="Reset camera (R)">Reset</button>
+        </div>
+      </div>
+      <p class="stage-hint">Drag to orbit · Shift+Drag to pan · Scroll to zoom · WASD/Arrows move · R resets camera</p>
 
       <div id="gift-exit-bar" class="gift-exit-bar hidden">
         <span>Shared Presentation Mode</span>
@@ -71,7 +90,7 @@
       <section class="card">
         <div class="card-head">
           <h2>1. Choose Animation</h2>
-          <span class="muted">7 sculptures</span>
+          <span class="muted">Real OpenGL engine</span>
         </div>
         <div id="episode-grid" class="episode-grid"></div>
       </section>
@@ -80,69 +99,30 @@
       <section class="card hidden" id="custom-upload-card">
         <div class="card-head">
           <h2>Upload Image to Animate</h2>
-          <span class="muted">PNG · JPG · WebP</span>
+          <span class="muted">True image colours</span>
         </div>
         <label id="dropzone" class="dropzone" for="image-input">
           <input id="image-input" type="file" accept="image/png,image/jpeg,image/webp" hidden />
           <div id="dropzone-empty" class="dropzone-empty">
             <div class="drop-icon">[ + ]</div>
             <p>Drop an image here or <strong>click to browse</strong></p>
-            <span class="muted">Converted into a living 3D ASCII depth relief</span>
+            <span class="muted">Built from scratch in 3D ASCII using the image's own colours</span>
           </div>
           <div id="dropzone-preview" class="dropzone-preview hidden">
             <img id="upload-thumb" alt="Uploaded preview" />
             <div>
               <strong id="upload-name">image.png</strong>
-              <span class="muted" id="upload-status">Ready to animate</span>
+              <span class="muted" id="upload-status">Uploading to OpenGL engine…</span>
             </div>
           </div>
         </label>
       </section>
 
-      <!-- 3. Customization -->
+      <!-- 3. Shareable Link -->
       <section class="card">
         <div class="card-head">
-          <h2>2. Customize Look</h2>
-          <span class="muted">Live preview</span>
-        </div>
-
-        <div class="field">
-          <label class="field-label">Color Theme</label>
-          <div id="theme-swatches" class="theme-swatches"></div>
-        </div>
-
-        <div class="field">
-          <label class="field-label" for="ramp-select">ASCII Character Ramp</label>
-          <div class="ramp-row">
-            <select id="ramp-select" class="input"></select>
-          </div>
-          <input id="ramp-custom" class="input input-mono" type="text" maxlength="24"
-                 placeholder="Or type custom chars, e.g. .:-=+*#%@" />
-        </div>
-
-        <div class="sliders">
-          <div class="field">
-            <div class="slider-head">
-              <label class="field-label" for="speed-slider">Speed</label>
-              <span id="speed-val" class="slider-val">1.0×</span>
-            </div>
-            <input id="speed-slider" type="range" min="0.25" max="2.5" step="0.05" value="1.0" />
-          </div>
-          <div class="field">
-            <div class="slider-head">
-              <label class="field-label" for="density-slider">Glyph Density</label>
-              <span id="density-val" class="slider-val">1.0×</span>
-            </div>
-            <input id="density-slider" type="range" min="0.6" max="1.6" step="0.05" value="1.0" />
-          </div>
-        </div>
-      </section>
-
-      <!-- 4. Shareable Link -->
-      <section class="card">
-        <div class="card-head">
-          <h2>3. Share With Loved Ones</h2>
-          <span class="muted">Personal link</span>
+          <h2>2. Share With Loved Ones</h2>
+          <span class="muted">Full-screen · plays once</span>
         </div>
         <div class="field">
           <label class="field-label" for="msg-input">Dedication Message (optional)</label>
@@ -164,20 +144,15 @@
         <span id="share-feedback" class="feedback"></span>
       </section>
 
-      <!-- 5. Download / Render -->
+      <!-- 4. Runtime HD MP4 Render -->
       <section class="card">
         <div class="card-head">
-          <h2>4. Download &amp; Export</h2>
-          <span class="muted">WebM · MP4</span>
+          <h2>3. Generate HD MP4 at Runtime</h2>
+          <span class="muted">1080×1920 · 30 FPS</span>
         </div>
-        <div class="export-actions">
-          <button id="btn-record" class="btn btn-ghost btn-full" type="button">
-            Record Browser Clip (.webm)
-          </button>
-          <button id="btn-render-mp4" class="btn btn-primary btn-full" type="button">
-            Render HD MP4 (OpenGL Engine)
-          </button>
-        </div>
+        <button id="btn-render-mp4" class="btn btn-primary btn-full" type="button">
+          Render Full HD MP4 (OpenGL Engine)
+        </button>
         <div id="render-progress" class="render-progress hidden">
           <div class="progress-track">
             <div id="render-bar" class="progress-fill"></div>
@@ -187,7 +162,7 @@
             <a id="render-download" class="download-link hidden" download>Download MP4</a>
           </div>
         </div>
-        <p id="render-note" class="note muted"></p>
+        <p id="render-note" class="note muted">Every frame is freshly generated at runtime by the original FORM//FLUX OpenGL renderer (zero pre-rendered videos).</p>
       </section>
     </aside>
   </main>

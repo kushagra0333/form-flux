@@ -141,6 +141,15 @@ class Studio:
         tones = np.concatenate([ep.tones()[p.name].reshape(-1)
                                 for p in ep.parts])
         self.tone = text.gather(tones[:, None])[:, 0]
+        raw_rgb = ep.rgb_colors()
+        if raw_rgb is not None:
+            flat_rgb = np.concatenate([raw_rgb[p.name].reshape(-1, 3)
+                                       for p in ep.parts])
+            self.glyph_rgb = text.gather(flat_rgb).astype("f4")
+            self.use_rgb = 1.0
+        else:
+            self.glyph_rgb = np.zeros((text.count, 3), dtype="f4")
+            self.use_rgb = 0.0
         self.gain = np.array([p.lift for p in ep.parts])[text.part]
         self.release = ep.releases(text, rng)
         # each row quotes the line of code active when it is typed
@@ -217,10 +226,17 @@ class Studio:
         self.pixels = PixelLayers(ctx, (WIDTH, HEIGHT), self.episode.cell)
 
     # ---- one frame -------------------------------------------------------
-    def render_frame(self, frame):
+    def render_frame(self, frame, camera_override=None):
         """Python objects in, one finished image out."""
         t = frame / self.timeline.fps
-        self.camera.look(*self.episode.camera(t))
+        return self.render_time(t, camera_override=camera_override)
+
+    def render_time(self, t, camera_override=None):
+        """Render at arbitrary timestamp t (seconds) with optional 3D camera move."""
+        cam = self.episode.camera(t)
+        if camera_override:
+            cam = self._apply_camera_override(cam, camera_override)
+        self.camera.look(*cam)
         pose = self.episode.pose(t)
         letters = self.place_letters(pose, t)
         self.cast_shadows(pose, t)
@@ -228,6 +244,39 @@ class Studio:
         self.draw_letters(letters, t)
         glow = self.bloom()
         return self.composite(glow, t)
+
+    @staticmethod
+    def _apply_camera_override(cam, override):
+        """Apply orbit (yaw/pitch), pan (pan_x/pan_y), and zoom to a camera tuple."""
+        eye = np.asarray(cam[0], float)
+        target = np.asarray(cam[1], float)
+        roll = float(cam[2]) if len(cam) > 2 else 0.0
+        yaw = float(override.get("yaw", 0.0))
+        pitch = float(override.get("pitch", 0.0))
+        pan_x = float(override.get("pan_x", 0.0))
+        pan_y = float(override.get("pan_y", 0.0))
+        zoom = float(np.clip(override.get("zoom", 1.0), 0.35, 3.0))
+
+        offset = eye - target
+        r = max(float(np.linalg.norm(offset)), 1e-4) * zoom
+        az = float(np.arctan2(offset[0], offset[2])) + yaw
+        el = float(np.arcsin(np.clip(offset[1] / max(float(np.linalg.norm(offset)), 1e-4), -0.999, 0.999))) + pitch
+        el = float(np.clip(el, -1.42, 1.42))
+
+        new_offset = np.array([
+            r * np.cos(el) * np.sin(az),
+            r * np.sin(el),
+            r * np.cos(el) * np.cos(az),
+        ])
+        new_eye = target + new_offset
+        forward = -new_offset / max(float(np.linalg.norm(new_offset)), 1e-6)
+        world_up = np.array([np.sin(roll), np.cos(roll), 0.0])
+        right = np.cross(forward, world_up)
+        rn = np.linalg.norm(right)
+        right = right / rn if rn > 1e-6 else np.array([1.0, 0.0, 0.0])
+        up = np.cross(right, forward)
+        shift = right * pan_x + up * pan_y
+        return new_eye + shift, target + shift, roll
 
     def place_letters(self, pose, t):
         """Position, orient and light-tag every character."""
@@ -258,7 +307,7 @@ class Studio:
         alive = (alpha > 0.004) & (k > 0)
         rows = np.column_stack([
             pos, T, N, text.scale, self.chars, text.part, alpha,
-            loose, self.seed, tone, gain])
+            loose, self.seed, tone, gain, self.glyph_rgb])
         return rows[alive]
 
     def cast_shadows(self, pose, t):
@@ -311,6 +360,7 @@ class Studio:
                   u_gloss=self.each("gloss"), u_swap=self.episode.swap,
                   u_ramped=self.each("ramp"), u_life=self.episode.sparkle,
                   u_hollow=float(self.episode.hollow),
+                  u_use_rgb=self.use_rgb,
                   u_ramp=glyphs.layer(self._ramp8(self.episode.ramp_chars)),
                   u_dense=glyphs.layer(glyphs.DENSE),
                   u_sparse=glyphs.layer(glyphs.SPARSE))

@@ -109,15 +109,28 @@ html, body {
   align-items: start;
 }
 
+body.gift-mode {
+  background: #000;
+  overflow: hidden;
+}
+
 body.gift-mode .workspace {
-  grid-template-columns: minmax(320px, 500px);
-  justify-content: center;
-  padding-top: 18px;
+  max-width: none;
+  padding: 0;
+  margin: 0;
+  display: block;
+  width: 100vw;
+  height: 100vh;
 }
 
 body.gift-mode #studio-panel,
-body.gift-mode .topbar {
-  display: none;
+body.gift-mode .topbar,
+body.gift-mode .stage-hud-top,
+body.gift-mode .stage-hud-bottom,
+body.gift-mode .camera-pad,
+body.gift-mode .stage-hint,
+body.gift-mode .gift-exit-bar {
+  display: none !important;
 }
 
 /* Stage */
@@ -131,7 +144,34 @@ body.gift-mode .topbar {
 }
 
 body.gift-mode .stage-column {
-  position: static;
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  gap: 0;
+  justify-content: center;
+  background: #000;
+}
+
+body.gift-mode .stage-frame {
+  max-width: none;
+  width: 100vw;
+  height: 100vh;
+  aspect-ratio: auto;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: #000;
+}
+
+body.gift-mode .live-stream,
+body.gift-mode .mp4-player {
+  object-fit: contain;
+  background: #000;
+}
+
+body.gift-mode .dedication-overlay {
+  bottom: 36px;
 }
 
 .stage-frame {
@@ -146,17 +186,88 @@ body.gift-mode .stage-column {
   box-shadow: 0 28px 80px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.02);
 }
 
-#ascii-canvas,
+.live-stream,
 .mp4-player {
   width: 100%;
   height: 100%;
   display: block;
   object-fit: cover;
   cursor: grab;
+  user-select: none;
+  -webkit-user-drag: none;
 }
 
-#ascii-canvas:active {
+.live-stream:active {
   cursor: grabbing;
+}
+
+.stream-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: rgba(5, 5, 7, 0.86);
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  text-align: center;
+  padding: 20px;
+}
+
+.spinner {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  border-top-color: var(--accent);
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.camera-pad {
+  width: 100%;
+  max-width: 440px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
+.cam-mode-group,
+.dpad,
+.cam-zoom-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.cam-chip {
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  padding: 4px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.cam-chip.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--text);
 }
 
 .stage-hud-top {

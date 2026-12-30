@@ -53,11 +53,12 @@ in vec2 corner;
 in vec3 i_pos, i_tan, i_nrm;
 in vec4 i_a;    // scale, char, part, alpha
 in vec4 i_b;    // loose, seed, tone, gain
+in vec3 i_rgb;  // optional per-character RGB colour
 uniform mat4 u_vp;
 uniform vec3 u_eye, u_forward;
 uniform vec3 u_palette[48];
 uniform float u_gloss[16];
-uniform float u_time, u_cell, u_focal;
+uniform float u_time, u_cell, u_focal, u_use_rgb;
 uniform float u_dense[8], u_sparse[8];
 uniform vec2 u_swap;
 uniform float u_ramp[8], u_ramped[16], u_life, u_hollow;
@@ -127,6 +128,9 @@ void main() {
     int m = int(i_a.z) * 3;
     vec3 body = mix(u_palette[m + 1], u_palette[m + 2], tone);
     vec3 color = mix(u_palette[m], body, smoothstep(0.05, 0.75, lit));
+    if (u_use_rgb > 0.5) {
+        color = mix(i_rgb * 0.25, i_rgb, smoothstep(0.04, 0.70, lit));
+    }
     color *= (0.30 + 1.05 * lit) * (1.0 + min(i_b.z, 0.0));  // tone < 0: dark
     color = mix(color, vec3(dot(color, vec3(0.33))) * 1.5, 0.22 * smoothstep(0.9, 1.5, lit));
     // rows seen edge-on overlap: share their light
@@ -177,5 +181,5 @@ class Instanced:
 
 
 def sculpture_glyphs(ctx, capacity):
-    return Instanced(ctx, SCULPTURE_VS, SCULPTURE_FS, "3f 3f 3f 4f 4f",
-                     ("i_pos", "i_tan", "i_nrm", "i_a", "i_b"), 17, capacity)
+    return Instanced(ctx, SCULPTURE_VS, SCULPTURE_FS, "3f 3f 3f 4f 4f 3f",
+                     ("i_pos", "i_tan", "i_nrm", "i_a", "i_b", "i_rgb"), 20, capacity)

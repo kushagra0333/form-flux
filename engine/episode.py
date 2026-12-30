@@ -54,6 +54,10 @@ class Episode:
         """Last word on each character's colour (deep .. pale)."""
         return tone
 
+    def rgb_colors(self):
+        """Optional {part: [n, nu, nv, 3]} true RGB colours per vertex."""
+        return None
+
     def backdrop(self):
         """Pixel-art layers behind the pose just computed, or None."""
         return None

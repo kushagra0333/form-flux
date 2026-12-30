@@ -44,20 +44,25 @@ RAMPS = {
 }
 
 
-def load_heightfield(image_path, cols=110, max_rows=140):
-    """Load an image into a normalized luminance grid [rows, cols]."""
+def load_image_fields(image_path, cols=110, max_rows=140):
+    """Load an image into normalized luminance[rows, cols] and true RGB[rows, cols, 3]."""
     img = Image.open(image_path)
-    img = ImageOps.exif_transpose(img).convert("L")
+    img = ImageOps.exif_transpose(img).convert("RGB")
     w, h = img.size
     aspect = h / max(w, 1)
-    # Match vertical portrait aspect cleanly inside the 1080x1920 frame
     rows = int(np.clip(round(cols * aspect), 48, max_rows))
     img = img.resize((cols, rows), Image.Resampling.LANCZOS)
-    lum = np.asarray(img, dtype=np.float32) / 255.0
-    # Slight contrast stretch so ASCII depth reads clearly
+    rgb = np.asarray(img, dtype=np.float32) / 255.0
+    lum = 0.2126 * rgb[..., 0] + 0.7152 * rgb[..., 1] + 0.0722 * rgb[..., 2]
     lo, hi = np.percentile(lum, [2, 98])
     if hi - lo > 1e-3:
         lum = np.clip((lum - lo) / (hi - lo), 0.0, 1.0)
+    return lum, rgb
+
+
+def load_heightfield(image_path, cols=110, max_rows=140):
+    """Load an image into a normalized luminance grid [rows, cols]."""
+    lum, _ = load_image_fields(image_path, cols=cols, max_rows=max_rows)
     return lum
 
 
@@ -104,11 +109,17 @@ class CustomImage(Episode):
                     ambient=0.34, rim=0.50, through=0.18, span=2.4)
 
     def __init__(self, image_path=None, theme="cyber", ramp="standard",
-                 density=1.0, speed=1.0, title="custom", message=""):
+                 density=1.0, speed=1.0, title="custom", message="",
+                 build_mode="scratch", depth=0.38, motion=0.22, glow=0.24):
         self.title = title or "custom"
         self.message = message or ""
+        self.build_mode = "scratch" if build_mode == "scratch" else "formed"
+        self.formed = self.build_mode == "formed"
         self.speed = float(np.clip(speed, 0.25, 2.5))
         self.density = float(np.clip(density, 0.5, 1.8))
+        self.depth = float(np.clip(depth, 0.05, 0.9))
+        self.motion = float(np.clip(motion, 0.0, 0.5))
+        self.glow = float(np.clip(glow, 0.05, 0.6))
         self.palette = dict(THEMES.get(theme, DEFAULT_PALETTE))
         self.ramp_chars = RAMPS.get(ramp, ramp if len(ramp) >= 2 else RAMPS["standard"])
         self.parts = [
@@ -117,15 +128,17 @@ class CustomImage(Episode):
         ]
 
         if image_path and pathlib.Path(image_path).exists():
-            lum = load_heightfield(image_path)
+            lum, rgb = load_image_fields(image_path)
+            self.img_rgb = np.transpose(np.flipud(rgb), (1, 0, 2)).astype(np.float32)
         else:
             # Fallback procedural radial sculpture when no image is supplied
             y, x = np.mgrid[-1:1:120j, -1:1:100j]
             r = np.sqrt(x * x + y * y)
             lum = np.clip(0.55 + 0.45 * np.cos(r * 7.5) * np.exp(-r * 1.1), 0.0, 1.0)
+            self.img_rgb = None
 
         self.lum = np.flipud(lum).T.astype(np.float32)
-        self.base_sheet = build_relief_sheet(lum)
+        self.base_sheet = build_relief_sheet(lum, depth=self.depth)
 
     def cues(self):
         return [
@@ -135,13 +148,33 @@ class CustomImage(Episode):
         ]
 
     def pose(self, t):
-        return {"surface": animate_relief(self.base_sheet, self.lum, t, speed=self.speed)}
+        return {
+            "surface": animate_relief(
+                self.base_sheet, self.lum, t,
+                speed=self.speed, motion=self.motion,
+            )
+        }
 
     def births(self):
-        return {"surface": np.zeros(self.base_sheet.shape[:3], dtype=np.float32)}
+        shape = self.base_sheet.shape[:3]
+        if self.formed:
+            return {"surface": np.zeros(shape, dtype=np.float32)}
+        # Build from scratch: characters type & fly in from bottom-center outward
+        _, nu, nv = shape
+        u = np.linspace(-1.0, 1.0, nu)[:, None]
+        v = np.linspace(0.0, 1.0, nv)[None, :]
+        dist = np.sqrt((u * 0.85) ** 2 + (v * 0.65) ** 2)
+        dist = (dist - dist.min()) / max(float(dist.max() - dist.min()), 1e-6)
+        birth_grid = 0.25 + dist * 6.5
+        return {"surface": birth_grid[None, ...].astype(np.float32)}
 
     def tones(self):
         return {"surface": self.lum[None, ...].astype(np.float32)}
+
+    def rgb_colors(self):
+        if self.img_rgb is None:
+            return None
+        return {"surface": self.img_rgb[None, ...]}
 
     def finish(self, t, gain, loose):
         # Subtle breathing luminance across the whole frame
