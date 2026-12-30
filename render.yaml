@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: form-flux
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: LIBGL_ALWAYS_SOFTWARE
+        value: "1"
+      - key: MESA_GL_VERSION_OVERRIDE
+        value: "4.1"
+      - key: MESA_GLSL_VERSION_OVERRIDE
+        value: "410"

@@ -1,0 +1,14 @@
+.git
+.gitignore
+.venv
+__pycache__
+*.py[cod]
+*$py.class
+out
+*.mp4
+*.webm
+*.png
+.env
+.vscode
+.idea
+*.log
